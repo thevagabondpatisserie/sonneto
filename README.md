@@ -107,7 +107,7 @@ bench --site <site-test> run-tests --app sonneto
 
 Dữ liệu mẫu lấy nội dung B10 trong nguồn được giao, cả ba khoá và bài sổ tay đều chưa đăng, giá 0, không tự đưa ảnh chưa có vào site. Chạy lại không đè nội dung cùng slug. Không có hook gọi `tao()`.
 
-CI có hai job chạy song song: unittest thuần + npm test; bench Frappe `version-16`, Python 3.14, Node 24, MariaDB 11.8, LMS `v2.61.0`, Payments `version-16`, Sonneto từ checkout, migrate rồi run-tests. Cache npm, pip/uv và Yarn. LMS v2.61.0 là tag gần nhất trong danh sách đã kiểm có khai báo hỗ trợ Frappe 16; bản nguồn develop được giao yêu cầu Frappe 17. Đây là lựa chọn từ metadata, **chưa phải kết quả CI xanh**.
+CI có hai job chạy song song: unittest thuần + npm test; bench Frappe `v16.54.0`, Python 3.14, Node 24, MariaDB 11.8, LMS `v2.68.0`, Payments `version-16`, Sonneto từ checkout, migrate rồi run-tests. Cache npm, pip/uv và Yarn. Hai phiên bản này lấy đúng theo bench-51208 ngày 28/12/2026; khi nâng cấp bench thì đổi trong workflow và chạy lại trước.
 
 ## Trước phát hành
 
