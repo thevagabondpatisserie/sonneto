@@ -5,6 +5,7 @@ cần commit fixture để kết nối khác nhìn thấy; tearDownClass xoá đ
 Không chạy trên site sản xuất.
 """
 import json
+import re
 import uuid
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -356,6 +357,25 @@ class TestMayChu(unittest.TestCase):
         self.assertNotIn('https://sonneto.test/lop/' + self.course, [r['loc'] for r in get_context(frappe._dict()).links])
         with self.assertRaises(frappe.DoesNotExistError):
             lap_context('/lop/' + self.course)
+
+    def test_trang_ghep_that(self):
+        # Trang Frappe dựng ra phải là bản build Vue kèm metadata, không phải trang LMS hay Jinja sót.
+        from pathlib import Path
+        for path, h1 in (('/', 'Tủ lớp học Sonneto'), ('/lop/' + self.course, self.prefix), ('/so-tay', 'Sổ tay trong bếp'),
+                         ('/cho-quan', 'Làm bánh cho quán'), ('/khoa-cua-toi', 'Khoá của tôi')):
+            status, body = self.http(path)
+            self.assertEqual(status, 200, path)
+            self.assertIn('<h1>' + h1 + '</h1>', body, path)
+            self.assertEqual(body.count('id="app"'), 1, path)
+            self.assertIn('<link rel="canonical" href="https://sonneto.test' + path + '">', body, path)
+            self.assertRegex(body, r'window\.csrf_token = "[^"]+";', path)
+            self.assertNotIn('{{', body, path)
+            ld = re.search(r'<script type="application/ld\+json">(.*?)</script>', body, re.S).group(1)
+            json.loads(ld)
+            tep = re.findall(r'/assets/sonneto/frontend/(assets/[^"]+)', body)
+            self.assertEqual(len(tep), 2, path)
+            for t in tep:
+                self.assertTrue(Path(frappe.get_app_path('sonneto', 'public', 'frontend', t)).is_file(), t)
 
     def test_canonical_khong_bi_frappe_ghi_de(self):
         from sonneto.trang import TrangSonneto
