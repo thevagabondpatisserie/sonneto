@@ -24,6 +24,11 @@ jobs:
       - run: python -m unittest discover -s sonneto/kiem_thu -v
       - run: npm ci && npm test
         working-directory: frontend
+      - name: Bản build đã commit khớp mã nguồn
+        run: |
+          npm run test:build --prefix frontend
+          git diff --exit-code -- sonneto/public/frontend sonneto/www/sonneto.html
+          test -z "$(git status --porcelain -- sonneto/public/frontend)"
   frappe:
     runs-on: ubuntu-latest
     timeout-minutes: 40

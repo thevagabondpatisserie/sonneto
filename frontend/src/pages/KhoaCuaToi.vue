@@ -1,95 +1,52 @@
 <template>
-  <div class="man">
-    <header class="wrap dau">
-      <RouterLink to="/" class="logo">Sonneto</RouterLink>
-      <a href="#" class="tk" :aria-label="`Tài khoản của ${ten}`" @click.prevent>{{ ten.charAt(0) }}</a>
-    </header>
+  <main><div class="shelf-title"><h1>Tủ của {{ data?.hocVien?.ten || 'tôi' }}</h1><button v-if="data && !error" class="plain" :disabled="loggingOut" @click="logout">{{ loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất' }}</button></div>
+    <p v-if="logoutError" class="error logout-message" role="alert">{{ logoutError }}</p>
+    <section v-if="confirmLogout" class="state sheet notes" aria-label="Xác nhận đăng xuất">
+      <h2>Ghi chú chưa lưu được.</h2><p>Ghi chú chưa được lưu lên máy chủ. Đăng xuất lúc này có thể làm mất phần chưa lưu. Anh chị vẫn muốn đăng xuất?</p>
+      <button class="action" :disabled="loggingOut" @click="finishLogout">Vẫn đăng xuất</button>
+      <button class="plain" :disabled="loggingOut" @click="confirmLogout = false">Ở lại để lưu ghi chú</button>
+    </section>
+    <TrangThai :loading="loading" :error="error" @retry="reload" />
+    <template v-if="data && !loading && !error"><div v-if="!the.length && !data.donCho?.length" class="state sheet cover"><KepGiay /><h2>Tủ đang chờ lớp đầu tiên.</h2><p>Anh chị chưa ghi danh khoá nào.</p><RouterLink class="action" to="/">Xem tủ lớp</RouterLink><button class="plain" @click="reload">Thử tải lại tủ của tôi</button></div>
+      <section v-if="data.donCho?.length" class="desk pending"><h2>Đơn chờ thanh toán</h2><div v-for="d in data.donCho" :key="d.maDon" class="sheet notes"><KepGiay binder /><h3>{{ d.tenKhoa }}</h3><p>{{ tienViet(d.soTien) }}</p><RouterLink class="action" :to="`/dat-mua/${encodeURIComponent(d.maDon)}`">Thanh toán tiếp</RouterLink></div></section>
+      <div v-if="the.length" class="cabinet personal-cabinet"><BiaHoSo v-for="(t, i) in the" :key="t.ma" :to="t.het || !t.baiTiep ? duongLop(t.ma) : duongHoc(t.ma, t.baiTiep)" :ten="t.ten" :mau="t.mau" :index="i" label="Lớp của anh chị" :nut="t.het ? 'Xem gia hạn ↗' : 'Vào học ↗'">
+        <NhanHan :so-ngay="t.soNgay" :het-han="t.hetHan" /><div class="progress" role="progressbar" :aria-label="`Tiến độ ${t.ten}`" :aria-valuenow="t.phanTram" aria-valuemin="0" aria-valuemax="100"><span :style="{ width: t.phanTram + '%' }"></span></div><p class="small">Đã học {{ t.daHoc }} trên {{ t.soBai }} bài</p>
+      </BiaHoSo></div>
 
-    <main class="wrap noi-dung">
-      <h1 class="chao">Chào {{ ten }}, học tiếp nhé.</h1>
-      <p v-if="loi" class="loi">{{ loi }}</p>
-      <p v-else-if="daTai && !the.length" class="muted">Anh chị chưa ghi danh khoá nào. <RouterLink to="/">Xem các khoá học</RouterLink></p>
-      <ul class="ds">
-        <li v-for="t in the" :key="t.ma" :class="['the', t.trangThai === 'het' && 'the--het']">
-          <div class="the__tren">
-            <img :src="t.anh" alt="" width="176" height="220">
-            <div class="the__chu">
-              <NhanHan :so-ngay="t.soNgay" :het-han="t.hetHan" />
-              <h2 class="title-s">{{ t.ten }}</h2>
-              <div class="tien-do" role="progressbar" :aria-valuenow="t.phanTram" aria-valuemin="0" aria-valuemax="100" :aria-label="`Tiến độ ${t.ten}`"><span :style="{ width: t.phanTram + '%' }"></span></div>
-              <span class="muted nho">Đã học {{ t.daHoc }} trên {{ t.soBai }} bài</span>
-            </div>
-          </div>
-          <p v-if="t.trangThai === 'het'" class="muted nho">Gia hạn là học tiếp từ bài {{ t.daHoc + 1 }}, tiến độ vẫn giữ.</p>
-          <NutBam v-if="t.trangThai === 'het'" kieu="giahan" rong href="#" @click.prevent>Gia hạn thêm 6 tháng</NutBam>
-          <NutBam v-else :kieu="t.dauTien ? 'chinh' : 'phu'" rong :to="`/hoc/${t.ma}/${t.baiTiep}`">Học tiếp bài {{ t.daHoc + 1 }}</NutBam>
-        </li>
-      </ul>
-    </main>
-
-    <nav class="day" aria-label="Điều hướng ứng dụng">
-      <RouterLink to="/khoa-cua-toi" aria-current="page">Khoá của tôi</RouterLink>
-      <RouterLink to="/">Tất cả khoá</RouterLink>
-      <a href="#" @click.prevent>Tài khoản</a>
-    </nav>
-  </div>
+    </template><RouterLink class="more" to="/">Xem tất cả lớp ↗</RouterLink>
+  </main>
 </template>
-
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import NutBam from '@/components/NutBam.vue'
+import { computed, ref } from 'vue'
+import { layKhoaCuaToi, dangXuat } from '@/api.js'
+import { ghiChu, veTrangChuSauDangXuat } from '@/ghi-chu-trinh-duyet.js'
+import { soNgayConLai, trangThaiHan, tienViet, duongLop, duongHoc } from '@/logic.js'
+import { useTai } from '@/use-tai.js'
+import BiaHoSo from '@/components/BiaHoSo.vue'
 import NhanHan from '@/components/NhanHan.vue'
-import { layKhoaCuaToi } from '@/api.js'
-import { soNgayConLai, trangThaiHan } from '@/logic.js'
-
-const duLieu = ref(null)
-const loi = ref('')
-const daTai = ref(false)
-const ten = computed(() => duLieu.value?.hocVien?.ten || '')
-
-const the = computed(() => {
-  if (!duLieu.value) return []
-  const { ghiDanh, khoaHoc, hocVien } = duLieu.value
-  const ds = ghiDanh.map((g) => {
-    const k = khoaHoc.find((x) => x.ma === g.khoa) || {}
-    const soNgay = soNgayConLai(g.hetHan, hocVien.homNay)
-    return {
-      ma: g.khoa, ten: k.ten, anh: k.anh, soBai: k.soBai, daHoc: g.daHoc, hetHan: g.hetHan, baiTiep: g.baiTiep,
-      soNgay, trangThai: trangThaiHan(soNgay),
-      phanTram: k.soBai ? Math.round((g.daHoc / k.soBai) * 100) : 0,
-    }
-  })
-  const conHoc = ds.filter((t) => t.trangThai !== 'het')
-  if (conHoc.length) conHoc[0].dauTien = true
-  return ds
-})
-
-onMounted(async () => {
-  try { duLieu.value = await layKhoaCuaToi() } catch (e) { loi.value = e.message } finally { daTai.value = true }
-})
+import KepGiay from '@/components/KepGiay.vue'
+import TrangThai from '@/components/TrangThai.vue'
+const loggingOut = ref(false), logoutError = ref(''), confirmLogout = ref(false)
+async function logout() {
+  if (loggingOut.value) return
+  loggingOut.value = true; logoutError.value = ''; confirmLogout.value = false
+  await ghiChu.flushAll()
+  if (ghiChu.pending()) {
+    loggingOut.value = false; confirmLogout.value = true
+    return
+  }
+  await finishLogout()
+}
+async function finishLogout() {
+  loggingOut.value = true; logoutError.value = ''
+  try { await dangXuat(); veTrangChuSauDangXuat() }
+  catch (e) { logoutError.value = `Chưa đăng xuất được. ${e.message}` }
+  finally { loggingOut.value = false }
+}
+const { data, error, loading, reload } = useTai(layKhoaCuaToi, 'Tủ của tôi')
+const the = computed(() => (data.value?.ghiDanh || []).map(g => {
+  const k = data.value.khoaHoc.find(x => x.ma === g.khoa) || {}
+  const soNgay = soNgayConLai(g.hetHan, data.value.hocVien.homNay)
+  return { ...k, ...g, ma: g.khoa, soNgay, het: trangThaiHan(soNgay) === 'het', phanTram: k.soBai ? Math.min(100, Math.max(0, Math.round(g.daHoc / k.soBai * 100))) : 0 }
+}))
 </script>
-
-<style scoped>
-.man { min-height: 100vh; padding-bottom: 100px; }
-.dau { display: flex; align-items: center; justify-content: space-between; height: 64px; padding-top: env(safe-area-inset-top, 0px); }
-.logo { font-family: var(--font-display); font-size: 26px; text-decoration: none; }
-.tk { width: var(--touch-min); height: var(--touch-min); border-radius: 50%; background: var(--raspberry); color: var(--chocolate-900); display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 500; }
-.noi-dung { max-width: 720px; }
-.chao { font-family: var(--font-display); font-weight: 300; font-size: 38px; line-height: 1.05; padding: 8px 0 16px; }
-.ds { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
-.the { display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: var(--radius-card); background: var(--chocolate-800); }
-.the__tren { display: flex; gap: 14px; }
-.the__tren img { width: 88px; height: 110px; flex: 0 0 88px; object-fit: cover; border-radius: var(--radius-photo); }
-.the__chu { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.tien-do { height: 3px; background: var(--line); border-radius: 2px; }
-.tien-do span { display: block; height: 3px; background: var(--raspberry); border-radius: 2px; }
-.the--het img { filter: grayscale(1); opacity: .55; }
-.the--het h2 { color: var(--muted); }
-.the--het .tien-do span { background: var(--expired); }
-.nho { font-size: 13px; }
-.loi { color: var(--warn-fg); }
-
-.day { position: fixed; inset: auto 0 0; display: flex; border-top: 1px solid var(--line); background: var(--chocolate-900); padding-bottom: env(safe-area-inset-bottom, 0px); }
-.day a { flex: 1; min-height: 56px; display: flex; align-items: center; justify-content: center; text-decoration: none; font-size: 13px; color: var(--muted); }
-.day a[aria-current="page"] { color: var(--cream); box-shadow: inset 0 2px 0 var(--raspberry); }
-</style>
