@@ -1,0 +1,107 @@
+{
+  "doctype": "DocType",
+  "name": "Sonneto Don Hang",
+  "module": "Sonneto",
+  "engine": "InnoDB",
+  "autoname": "hash",
+  "field_order": [
+    "hoc_vien",
+    "khoa",
+    "loai",
+    "so_tien",
+    "noi_dung_ck",
+    "trang_thai",
+    "nguoi_xac_nhan",
+    "luc_xac_nhan",
+    "ghi_chu"
+  ],
+  "fields": [
+    {
+      "fieldname": "hoc_vien",
+      "label": "Học viên",
+      "fieldtype": "Link",
+      "options": "User",
+      "reqd": 1
+    },
+    {
+      "fieldname": "khoa",
+      "label": "Khoá",
+      "fieldtype": "Link",
+      "options": "LMS Course",
+      "reqd": 1
+    },
+    {
+      "fieldname": "loai",
+      "label": "Loại",
+      "fieldtype": "Select",
+      "options": "Mua mới\nGia hạn",
+      "reqd": 1
+    },
+    {
+      "fieldname": "so_tien",
+      "label": "Số tiền chốt lúc tạo",
+      "fieldtype": "Currency",
+      "options": "VND",
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "noi_dung_ck",
+      "label": "Nội dung chuyển khoản",
+      "fieldtype": "Data",
+      "unique": 1,
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "trang_thai",
+      "label": "Trạng thái",
+      "fieldtype": "Select",
+      "options": "Chờ thanh toán\nĐã thanh toán\nĐã huỷ",
+      "default": "Chờ thanh toán",
+      "read_only": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "nguoi_xac_nhan",
+      "label": "Người xác nhận",
+      "fieldtype": "Link",
+      "options": "User",
+      "read_only": 1
+    },
+    {
+      "fieldname": "luc_xac_nhan",
+      "label": "Lúc xác nhận",
+      "fieldtype": "Datetime",
+      "read_only": 1
+    },
+    {
+      "fieldname": "ghi_chu",
+      "label": "Ghi chú",
+      "fieldtype": "Small Text"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 1,
+      "report": 1,
+      "export": 1
+    },
+    {
+      "role": "Moderator",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 1,
+      "report": 1,
+      "export": 1
+    }
+  ],
+  "track_changes": 1,
+  "sort_field": "modified",
+  "sort_order": "DESC"
+}

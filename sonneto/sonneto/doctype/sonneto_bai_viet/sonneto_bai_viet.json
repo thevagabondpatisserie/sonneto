@@ -1,0 +1,99 @@
+{
+  "doctype": "DocType",
+  "name": "Sonneto Bai Viet",
+  "module": "Sonneto",
+  "engine": "InnoDB",
+  "autoname": "hash",
+  "field_order": [
+    "slug",
+    "ten",
+    "tom_tat",
+    "anh",
+    "anh_mo_ta",
+    "chuyen_muc",
+    "noi_dung",
+    "khoa_lien_quan",
+    "ngay",
+    "da_dang"
+  ],
+  "fields": [
+    {
+      "fieldname": "slug",
+      "label": "Slug",
+      "fieldtype": "Data",
+      "unique": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "ten",
+      "label": "Tên",
+      "fieldtype": "Data",
+      "reqd": 1
+    },
+    {
+      "fieldname": "tom_tat",
+      "label": "Tóm tắt",
+      "fieldtype": "Small Text"
+    },
+    {
+      "fieldname": "anh",
+      "label": "Ảnh",
+      "fieldtype": "Attach Image"
+    },
+    {
+      "fieldname": "anh_mo_ta",
+      "label": "Mô tả ảnh",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "chuyen_muc",
+      "label": "Chuyên mục",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "noi_dung",
+      "label": "Nội dung",
+      "fieldtype": "Text Editor"
+    },
+    {
+      "fieldname": "khoa_lien_quan",
+      "label": "Khoá liên quan",
+      "fieldtype": "Link",
+      "options": "LMS Course"
+    },
+    {
+      "fieldname": "ngay",
+      "label": "Ngày",
+      "fieldtype": "Date"
+    },
+    {
+      "fieldname": "da_dang",
+      "label": "Đã đăng",
+      "fieldtype": "Check",
+      "default": "0"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 1,
+      "report": 1,
+      "export": 1
+    },
+    {
+      "role": "Moderator",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 1,
+      "report": 1,
+      "export": 1
+    }
+  ],
+  "track_changes": 1,
+  "sort_field": "modified",
+  "sort_order": "DESC"
+}

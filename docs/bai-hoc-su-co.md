@@ -39,3 +39,12 @@ dù đã gọi `@codex review` (06/11, chờ hơn 30 phút), trong khi bên vaga
 trả lời trong vài phút. Mọi comment "của Codex" tới nay là
 Codex local đăng bằng tài khoản anh Việt. Giao việc xong phải báo anh Việt dán
 cho Codex chạy. Kiểm trực tiếp 06/11 cho thấy repo đã có trong danh sách và review tự động bật, nhưng chưa thấy phản hồi bot. Merge quy trình không tự kích hoạt một task.
+
+## 28/12/2026: canonical bị Frappe ghi đè sau get_context
+
+Đọc nguồn Frappe 15 và 16 thấy `BaseTemplatePage.set_missing_values()` gán lại
+`context.canonical` bằng đường nội bộ của renderer. Với nhiều URL cùng về
+`sonneto`, chỉ đặt canonical trong `www/sonneto.py` chưa đủ. Renderer hẹp
+`sonneto.trang.TrangSonneto` giữ giá trị đã tính theo URL sau bước này. Có ca
+kiểm tích hợp; chưa chạy trên bench trong hộp cát. Khi tích hợp phải kiểm thẻ
+canonical của từng trang thật, không chỉ kiểm kết quả hàm context.

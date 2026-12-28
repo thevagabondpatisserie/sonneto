@@ -1,226 +1,278 @@
-"""Các hàm giao diện Vue gọi qua /api/method/sonneto.api.<tên>.
-
-Dữ liệu khoá học, bài học, ghi danh, tiến độ lấy từ Frappe Learning (app lms).
-Hạn học, công thức theo gram và các bước gắn phút là trường Sonneto thêm vào
-(xem cai_dat.py).
-"""
-
+"""Hợp đồng API Sonneto. GET để đọc, POST có CSRF để ghi."""
 import json
 
 import frappe
-from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import today
+from frappe.utils.html_utils import sanitize_html
 
-from sonneto import han_hoc, ho_so
-
-
-def _anh(url):
-    return url or "/assets/sonneto/frontend/anh/8054.jpg"
-
-
-@frappe.whitelist(allow_guest=True)
-def danh_sach_khoa():
-    """Khoá học đang mở, cho trang chủ."""
-    khoa = frappe.get_all(
-        "LMS Course",
-        filters={"published": 1},
-        fields=["name", "title", "short_introduction", "image", "lessons",
-                "sonneto_hinh_thuc", "sonneto_thoi_luong", "sonneto_anh_mo_ta",
-                "sonneto_so_ngay_hoc", "sonneto_mau_bia", "sonneto_lam_duoc"],
-        order_by="featured desc, published_on desc",
-    )
-    return [
-        {
-            "ma": k.name,
-            "ten": k.title,
-            "moTa": k.short_introduction,
-            "anh": _anh(k.image),
-            "anhMoTa": k.sonneto_anh_mo_ta or k.title,
-            "hinhThuc": k.sonneto_hinh_thuc or "Online",
-            "soBai": k.lessons or None,
-            "thoiLuong": k.sonneto_thoi_luong,
-            "soNgayHoc": han_hoc.so_ngay_hoc(k.sonneto_so_ngay_hoc),
-            "hoSo": _ho_so(k),
-        }
-        for k in khoa
-    ]
+from sonneto import han_hoc
+from sonneto.noi_dung import MA_MAU, hoc_phi, phieu_thu, video_nhung
+from sonneto.quyen import can_hoc, dang_nhap, ghi_danh
+from sonneto.don_hang import (  # Các hàm giữ whitelist khi xuất qua sonneto.api.
+    tao_don, don_hang, huy_don, xac_nhan_don, du_tai_khoan,
+)
 
 
-MA_MAU = {"Cacao": "cacao", "Dâu": "dau", "Bơ": "bo", "Pistachio": "pistachio", "Mâm xôi": "mam-xoi", "Kem": "kem"}
+def _html(value):
+    return sanitize_html(value or "", always_sanitize=True)
 
 
-def _ho_so(k):
-    """Nội dung hồ sơ khoá ở trang chủ: bài tiêu biểu và phiếu cân lấy từ chính các bài học."""
-    bai = []
-    for ch in frappe.get_all("Chapter Reference", filters={"parent": k.name}, fields=["chapter"], order_by="idx asc"):
-        for lr in frappe.get_all("Lesson Reference", filters={"parent": ch.chapter}, fields=["lesson"], order_by="idx asc"):
-            bai.append(lr.lesson)
-            if len(bai) >= 8:
-                break
-        if len(bai) >= 8:
-            break
-    ten_bai = [frappe.db.get_value("Course Lesson", b, "title") for b in bai[:4]]
-    return {
-        "mau": MA_MAU.get(k.sonneto_mau_bia or ""),
-        "lamDuoc": k.sonneto_lam_duoc or k.short_introduction or "",
-        "baiTieuBieu": [t for t in ten_bai if t],
-        "phieuCan": _phieu_can(bai),
-    }
-
-
-def _phieu_can(bai):
-    for b in bai:
-        ct = _json(frappe.db.get_value("Course Lesson", b, "sonneto_cong_thuc"), None)
-        phieu = ho_so.phieu_can_tu_cong_thuc(ct)
-        if phieu:
-            return phieu
-    return None
-
-
-def _can_dang_nhap():
-    if frappe.session.user == "Guest":
-        raise frappe.PermissionError(_("Cần đăng nhập để xem mục này."))
-
-
-@frappe.whitelist()
-def khoa_cua_toi():
-    """Các khoá học viên đang ghi danh, kèm hạn học và tiến độ."""
-    _can_dang_nhap()
-    user = frappe.session.user
-    ghi_danh = frappe.get_all(
-        "LMS Enrollment",
-        filters={"member": user, "member_type": "Student"},
-        fields=["course", "current_lesson", "sonneto_het_han"],
-        order_by="modified desc",
-    )
-    ma_khoa = [g.course for g in ghi_danh]
-    khoa = danh_sach_khoa_theo_ma(ma_khoa)
-    da_hoc = {
-        r.course: r.so
-        for r in frappe.get_all(
-            "LMS Course Progress",
-            filters={"member": user, "status": "Complete", "course": ["in", ma_khoa or [""]]},
-            fields=["course", "count(name) as so"],
-            group_by="course",
-        )
-    }
-    return {
-        "hocVien": {"ten": frappe.db.get_value("User", user, "first_name") or "", "homNay": today()},
-        "khoaHoc": khoa,
-        "ghiDanh": [
-            {
-                "khoa": g.course,
-                "daHoc": da_hoc.get(g.course, 0),
-                "hetHan": str(g.sonneto_het_han) if g.sonneto_het_han else None,
-                "baiTiep": g.current_lesson or _bai_dau(g.course),
-            }
-            for g in ghi_danh
-        ],
-    }
-
-
-def danh_sach_khoa_theo_ma(ma_khoa):
-    if not ma_khoa:
-        return []
-    rows = frappe.get_all(
-        "LMS Course",
-        filters={"name": ["in", ma_khoa]},
-        fields=["name", "title", "image", "lessons", "sonneto_hinh_thuc"],
-    )
-    return [
-        {"ma": r.name, "ten": r.title, "anh": _anh(r.image), "soBai": r.lessons, "hinhThuc": r.sonneto_hinh_thuc}
-        for r in rows
-    ]
-
-
-def _bai_dau(khoa):
-    chuong = frappe.get_all("Chapter Reference", filters={"parent": khoa}, fields=["chapter"], order_by="idx asc", limit=1)
-    if not chuong:
-        return None
-    bai = frappe.get_all("Lesson Reference", filters={"parent": chuong[0].chapter}, fields=["lesson"], order_by="idx asc", limit=1)
-    return bai[0].lesson if bai else None
-
-
-@frappe.whitelist()
-def bai_hoc(khoa, bai):
-    """Một bài học. Chặn khi chưa ghi danh hoặc đã hết hạn học."""
-    _can_dang_nhap()
-    user = frappe.session.user
-    gd = frappe.db.get_value(
-        "LMS Enrollment", {"member": user, "course": khoa}, ["name", "sonneto_het_han"], as_dict=True
-    )
-    if not gd:
-        raise frappe.PermissionError(_("Anh chị chưa ghi danh khoá này."))
-    if not han_hoc.con_hoc_duoc(gd.sonneto_het_han, today()):
-        raise frappe.PermissionError(_("Khoá học đã hết hạn. Gia hạn để học tiếp, tiến độ vẫn giữ."))
-
-    b = frappe.get_doc("Course Lesson", bai)
-    if b.course != khoa:
-        raise frappe.PermissionError(_("Bài học không thuộc khoá này."))
-    c = frappe.db.get_value("LMS Course", khoa, ["title", "lessons"], as_dict=True)
-
-    return {
-        "ma": b.name,
-        "khoa": khoa,
-        "tenKhoa": c.title,
-        "hetHan": str(gd.sonneto_het_han) if gd.sonneto_het_han else None,
-        "homNay": today(),
-        "ten": b.title,
-        "tongBai": c.lessons,
-        "thuTu": _thu_tu_bai(khoa, b.name),
-        "thoiLuong": b.get("sonneto_thoi_luong") or "",
-        "anhVideo": _anh(b.get("sonneto_anh_video")),
-        "congThuc": _json(b.get("sonneto_cong_thuc"), {"ten": "", "nguyenLieu": [], "choBaoNhieu": {}}),
-        "cacBuoc": _json(b.get("sonneto_cac_buoc"), []),
-        "danhSach": _danh_sach_bai(khoa, user),
-    }
-
-
-def _json(chuoi, mac_dinh):
+def _json(value, default):
     try:
-        return json.loads(chuoi) if chuoi else mac_dinh
-    except ValueError:
-        frappe.log_error(title="Sonneto: công thức hoặc các bước không đọc được", message=str(chuoi)[:2000])
-        return mac_dinh
+        return json.loads(value) if value else default
+    except (ValueError, TypeError):
+        return default
 
 
-def _danh_sach_bai(khoa, user):
-    xong = set(frappe.get_all("LMS Course Progress", filters={"member": user, "course": khoa, "status": "Complete"}, pluck="lesson"))
+def _khoa(ma, cong_khai=True):
+    c = frappe.get_doc("LMS Course", ma)
+    if cong_khai and not c.published:
+        frappe.throw("Không tìm thấy khoá học.", frappe.DoesNotExistError)
+    return c
+
+
+def _the_khoa(c):
+    try:
+        phi = hoc_phi(c.get("course_price"))
+    except ValueError as e:
+        frappe.throw(str(e))
+    return {"ma": c.name, "ten": c.title, "moTa": c.short_introduction or "", "anh": c.image or None,
+            "anhMoTa": c.get("sonneto_anh_mo_ta") or c.title, "hinhThuc": c.get("sonneto_hinh_thuc") or "Online",
+            "soBai": c.get("lessons") or 0, "thoiLuong": c.get("sonneto_thoi_luong"),
+            "soNgayHoc": han_hoc.so_ngay_hoc(c.get("sonneto_so_ngay_hoc")),
+            "mau": MA_MAU.get(c.get("sonneto_mau_bia")), "hocPhi": phi}
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+def danh_sach_khoa():
+    # Chỉ đọc khoá; không lấy công thức, phiếu cân hay nội dung bài học.
+    return [_the_khoa(frappe.get_doc("LMS Course", name)) for name in
+            frappe.get_all("LMS Course", filters={"published": 1}, pluck="name", order_by="featured desc, published_on desc")]
+
+
+def _danh_sach_bai(khoa, user=None):
+    xong = set(frappe.get_all("LMS Course Progress", filters={"member": user, "course": khoa, "status": "Complete"}, pluck="lesson")) if user and user != "Guest" else set()
     ds = []
-    for ch in frappe.get_all("Chapter Reference", filters={"parent": khoa}, fields=["chapter"], order_by="idx asc"):
-        ten_chuong = frappe.db.get_value("Course Chapter", ch.chapter, "title")
+    for ch in frappe.get_all("Chapter Reference", filters={"parent": khoa, "parenttype": "LMS Course"}, fields=["chapter"], order_by="idx"):
         bai = []
-        for lr in frappe.get_all("Lesson Reference", filters={"parent": ch.chapter}, fields=["lesson"], order_by="idx asc"):
-            l = frappe.db.get_value("Course Lesson", lr.lesson, ["name", "title", "sonneto_thoi_luong"], as_dict=True)
-            if l:
-                bai.append({"ma": l.name, "ten": l.title, "thoiLuong": l.sonneto_thoi_luong or "", "xong": l.name in xong})
-        ds.append({"phan": ten_chuong, "bai": bai})
+        for lr in frappe.get_all("Lesson Reference", filters={"parent": ch.chapter, "parenttype": "Course Chapter"}, fields=["lesson"], order_by="idx"):
+            b = frappe.db.get_value("Course Lesson", {"name": lr.lesson, "course": khoa}, ["name", "title", "sonneto_thoi_luong"], as_dict=True)
+            if b:
+                bai.append({"ma": b.name, "ten": b.title, "thoiLuong": b.sonneto_thoi_luong or "", "xong": b.name in xong})
+        ds.append({"phan": frappe.db.get_value("Course Chapter", ch.chapter, "title"), "bai": bai})
     return ds
 
 
-def _thu_tu_bai(khoa, bai):
-    i = 0
-    for p in _danh_sach_bai(khoa, frappe.session.user):
-        for b in p["bai"]:
-            i += 1
-            if b["ma"] == bai:
-                return i
+def _bai_phang(khoa):
+    return [b["ma"] for ch in _danh_sach_bai(khoa) for b in ch["bai"]]
+
+
+def _bai_dau(khoa):
+    ds = _bai_phang(khoa)
+    return ds[0] if ds else None
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+def chi_tiet_khoa(ma):
+    c = _khoa(ma)
+    out = _the_khoa(c)
+    user = frappe.session.user
+    gd = ghi_danh(ma) if user != "Guest" else None
+    don = frappe.db.get_value("Sonneto Don Hang", {"hoc_vien": user, "khoa": ma, "trang_thai": "Chờ thanh toán"}, "name") if user != "Guest" else None
+    trang_thai = "khach" if user == "Guest" else "chua_mua"
+    if gd:
+        trang_thai = "dang_hoc" if han_hoc.con_hoc_duoc(gd.sonneto_het_han, today()) else "het_han"
+    if don and trang_thai != "dang_hoc":
+        trang_thai = "cho_thanh_toan"
+    gv = []
+    for row in frappe.get_all("Course Instructor", filters={"parent": ma, "parenttype": "LMS Course"}, pluck="instructor", order_by="idx"):
+        u = frappe.db.get_value("User", row, ["full_name", "user_image"], as_dict=True)
+        if u:
+            gv.append({"ten": u.full_name, "anh": u.user_image})
+    out.update({"gioiThieu": _html(c.description), "lamDuoc": c.get("sonneto_lam_duoc") or "", "giangVien": gv,
+                "chuong": [{"ten": ch["phan"], "bai": [{"ten": b["ten"], "thoiLuong": b["thoiLuong"]} for b in ch["bai"]]} for ch in _danh_sach_bai(ma)],
+                "phieuThu": phieu_thu(c.get("sonneto_phieu_thu")), "trangThai": trang_thai, "maDon": don,
+                "baiTiep": (gd.current_lesson or _bai_dau(ma)) if gd else None,
+                "hetHan": str(gd.sonneto_het_han) if gd and gd.sonneto_het_han else None,
+                "moBan": bool(out["hocPhi"] and du_tai_khoan())})
+    return out
+
+
+def _the_bai_viet(d):
+    return {"slug": d.slug, "ten": d.ten, "tomTat": d.tom_tat, "anh": d.anh, "anhMoTa": d.anh_mo_ta,
+            "chuyenMuc": d.chuyen_muc, "ngay": str(d.ngay) if d.ngay else None}
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+def danh_sach_bai_viet():
+    return [_the_bai_viet(frappe.get_doc("Sonneto Bai Viet", n)) for n in
+            frappe.get_all("Sonneto Bai Viet", filters={"da_dang": 1}, pluck="name", order_by="ngay desc, creation desc")]
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+def bai_viet(slug):
+    name = frappe.db.get_value("Sonneto Bai Viet", {"slug": slug, "da_dang": 1}, "name")
+    if not name:
+        frappe.throw("Không tìm thấy bài viết.", frappe.DoesNotExistError)
+    d = frappe.get_doc("Sonneto Bai Viet", name)
+    k = frappe.db.get_value("LMS Course", {"name": d.khoa_lien_quan, "published": 1}, ["name", "title"], as_dict=True) if d.khoa_lien_quan else None
+    return {**_the_bai_viet(d), "noiDung": _html(d.noi_dung), "khoaLienQuan": {"ma": k.name, "ten": k.title} if k else None}
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+def khoa_cua_toi():
+    dang_nhap()
+    user = frappe.session.user
+    ds = frappe.get_all("LMS Enrollment", filters={"member": user}, fields=["course", "current_lesson", "sonneto_het_han"], order_by="modified desc")
+    return {"hocVien": {"ten": frappe.db.get_value("User", user, "first_name") or "", "homNay": today()},
+            "khoaHoc": [_the_khoa(_khoa(g.course, cong_khai=False)) for g in ds],
+            "ghiDanh": [{"khoa": g.course, "daHoc": _dem_xong(g.course),
+                         "hetHan": str(g.sonneto_het_han) if g.sonneto_het_han else None,
+                         "baiTiep": g.current_lesson or _bai_dau(g.course)} for g in ds],
+            "donCho": [{"maDon": d.name, "khoa": d.khoa, "tenKhoa": frappe.db.get_value("LMS Course", d.khoa, "title"), "soTien": int(d.so_tien)} for d in
+                       frappe.get_all("Sonneto Don Hang", filters={"hoc_vien": user, "trang_thai": "Chờ thanh toán"}, fields=["name", "khoa", "so_tien"], order_by="creation desc")]}
+
+
+def _dem_xong(khoa):
+    # Query builder tránh biểu thức count dạng chuỗi bị Frappe 16 từ chối.
+    progress = frappe.qb.DocType("LMS Course Progress")
+    query = frappe.qb.from_(progress).select(progress.lesson).where(
+        (progress.member == frappe.session.user) & (progress.course == khoa) & (progress.status == "Complete"))
+    if getattr(frappe.local, "request", None) and frappe.local.request.method == "POST":
+        query = query.for_update()
+    return len({row[0] for row in query.run()})
+
+
+def _noi_dung_bai(b):
+    # LMS lưu EditorJS JSON; chỉ dựng các khối văn bản. Video đi riêng qua allowlist.
+    raw = b.get("content")
+    data = _json(raw, None)
+    if isinstance(data, dict) and isinstance(data.get("blocks"), list):
+        parts = []
+        for block in data["blocks"]:
+            if not isinstance(block, dict) or not isinstance(block.get("data"), dict):
+                continue
+            d = block["data"]
+            if block.get("type") == "paragraph":
+                parts.append("<p>" + str(d.get("text", "")) + "</p>")
+            elif block.get("type") == "header":
+                parts.append("<h2>" + str(d.get("text", "")) + "</h2>")
+            elif block.get("type") == "list":
+                parts.append("<ul>" + "".join("<li>" + str(i.get("content", "") if isinstance(i, dict) else i) + "</li>" for i in d.get("items", [])) + "</ul>")
+        return _html("".join(parts))
+    if raw:
+        return _html(raw)
+    # Markdown cũ dùng bộ chuyển đổi có sẵn của Frappe.
+    from frappe.utils import markdown
+    return _html(markdown(b.get("body") or ""))
+
+
+def _video_bai(b):
+    if b.get("sonneto_video"):
+        return {"loai": "nhung", "url": video_nhung(b.sonneto_video)}
+    content = _json(b.get("content"), {})
+    for block in content.get("blocks", []) if isinstance(content, dict) else []:
+        if not isinstance(block, dict) or block.get("type") != "upload":
+            continue
+        data = block.get("data") or {}
+        if not isinstance(data, dict):
+            continue
+        url = data.get("file_url")
+        if str(data.get("file_type", "")).lower() not in {"mp4", "webm", "ogg", "mov"}:
+            continue
+        if isinstance(url, str) and url.startswith("/private/files/") and frappe.db.exists("File", {"file_url": url, "is_private": 1}):
+            from sonneto.quyen import duoc_doc_tep
+            if duoc_doc_tep(url):
+                return {"loai": "tep", "url": url}
     return None
 
 
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+def bai_hoc(khoa, bai):
+    gd = can_hoc(khoa, bai)
+    b = frappe.get_doc("Course Lesson", bai)
+    c = _khoa(khoa, cong_khai=False)
+    ds = _bai_phang(khoa)
+    if bai not in ds:
+        frappe.throw("Bài chưa nằm trong mục lục khoá học.", frappe.DoesNotExistError)
+    i = ds.index(bai)
+    note = frappe.db.get_value("Sonneto Ghi Chu", {"hoc_vien": frappe.session.user, "bai": bai}, ["noi_dung", "modified"], as_dict=True)
+    return {"ma": bai, "khoa": khoa, "tenKhoa": c.title, "hetHan": str(gd.sonneto_het_han) if gd and gd.sonneto_het_han else None,
+            "homNay": today(), "ten": b.title, "tongBai": len(ds), "thuTu": i + 1,
+            "thoiLuong": b.get("sonneto_thoi_luong") or "", "anhVideo": b.get("sonneto_anh_video") or None,
+            "congThuc": _json(b.get("sonneto_cong_thuc"), {"ten": "", "nguyenLieu": [], "choBaoNhieu": {}}),
+            "cacBuoc": _json(b.get("sonneto_cac_buoc"), []), "danhSach": _danh_sach_bai(khoa, frappe.session.user),
+            "video": _video_bai(b),
+            "ghiChu": {"noiDung": note.noi_dung, "luuLuc": str(note.modified)} if note else None,
+            "baiTruoc": ds[i - 1] if i else None, "baiSau": ds[i + 1] if i + 1 < len(ds) else None,
+            "xong": bool(frappe.db.exists("LMS Course Progress", {"member": frappe.session.user, "lesson": bai, "status": "Complete"})),
+            "noiDung": _noi_dung_bai(b)}
+
+
+def _khoa_hoc_vien(khoa, bai):
+    can_hoc(khoa, bai)
+    # Khoá cùng học viên, kể cả người soạn chưa có ghi danh.
+    frappe.db.get_value("User", frappe.session.user, "name", for_update=True)
+    can_hoc(khoa, bai)
+
+
+def _van_ban(value, max_len=20000, bat_buoc=False):
+    if not isinstance(value, str) or len(value) > max_len or (bat_buoc and not value.strip()):
+        frappe.throw(f"Nội dung cần là văn bản, tối đa {max_len:,} ký tự.")
+    return value
+
+
 @frappe.whitelist(allow_guest=True, methods=["POST"])
-@rate_limit(limit=5, seconds=60 * 60)
-def gui_yeu_cau(can=None, ten=None, sdt=None, loi_nhan=None):
-    """Form "Để lại số" ở trang chủ. Giới hạn 5 lần mỗi giờ mỗi địa chỉ mạng."""
+def luu_ghi_chu(khoa, bai, noi_dung):
+    _khoa_hoc_vien(khoa, bai)
+    noi_dung = _van_ban(noi_dung)
+    name = frappe.db.get_value("Sonneto Ghi Chu", {"hoc_vien": frappe.session.user, "bai": bai}, "name", for_update=True)
+    doc = frappe.get_doc("Sonneto Ghi Chu", name, for_update=True) if name else frappe.new_doc("Sonneto Ghi Chu")
+    doc.update({"hoc_vien": frappe.session.user, "khoa": khoa, "bai": bai, "noi_dung": noi_dung})
+    doc.save(ignore_permissions=True)
+    return {"luuLuc": str(doc.modified)}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+def danh_dau_xong(khoa, bai):
+    _khoa_hoc_vien(khoa, bai)
+    name = frappe.db.get_value("LMS Course Progress", {"member": frappe.session.user, "lesson": bai}, "name", for_update=True)
+    if name:
+        d = frappe.get_doc("LMS Course Progress", name, for_update=True)
+        if d.status != "Complete":
+            d.status = "Complete"
+            d.save(ignore_permissions=True)
+    else:
+        frappe.get_doc({"doctype": "LMS Course Progress", "member": frappe.session.user, "course": khoa, "lesson": bai, "status": "Complete"}).insert(ignore_permissions=True)
+    ds = _bai_phang(khoa)
+    gd = ghi_danh(khoa)
+    if gd:
+        completed = _dem_xong(khoa)
+        frappe.db.set_value("LMS Enrollment", gd.name, {"current_lesson": ds[min(ds.index(bai) + 1, len(ds) - 1)] if bai in ds else bai,
+                                                         "progress": completed * 100 / len(ds) if ds else 0})
+    return {"xong": True, "daHoc": _dem_xong(khoa), "soBai": len(ds)}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=20, seconds=3600)
+def gui_cau_hoi(khoa, bai, noi_dung):
+    can_hoc(khoa, bai)
+    frappe.get_doc({"doctype": "Sonneto Cau Hoi", "hoc_vien": frappe.session.user, "khoa": khoa, "bai": bai,
+                    "cau_hoi": _van_ban(noi_dung, bat_buoc=True)}).insert(ignore_permissions=True)
+    return "ok"
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=5, seconds=3600)
+def gui_yeu_cau(can=None, ten=None, sdt=None, loi_nhan=None, khoa=None):
     so = han_hoc.chuan_hoa_sdt(sdt)
     if not so:
-        frappe.throw(_("Anh chị cho xin số điện thoại hoặc Zalo để Sonneto gọi lại."))
-    frappe.get_doc({
-        "doctype": "Yeu Cau Lien He",
-        "quan_tam": "Làm bánh cho quán" if can == "quan" else "Khoá học",
-        "ten": (ten or "")[:140],
-        "so_dien_thoai": so,
-        "loi_nhan": (loi_nhan or "")[:2000],
-    }).insert(ignore_permissions=True)
+        frappe.throw("Anh chị cho xin số điện thoại hoặc Zalo để Sonneto gọi lại.")
+    if can not in ("khoa", "quan"):
+        frappe.throw("Vui lòng chọn khoá học hoặc làm bánh cho quán.")
+    if khoa:
+        _khoa(khoa)
+    frappe.get_doc({"doctype": "Yeu Cau Lien He", "quan_tam": "Làm bánh cho quán" if can == "quan" else "Khoá học",
+                    "ten": (ten or "")[:140], "so_dien_thoai": so, "loi_nhan": (loi_nhan or "")[:2000], "khoa": khoa}).insert(ignore_permissions=True)
     return "ok"

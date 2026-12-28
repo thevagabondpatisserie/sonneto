@@ -1,0 +1,90 @@
+name: Kiểm thử Sonneto
+"on":
+  pull_request:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sonneto-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  nhanh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: python -m unittest discover -s sonneto/kiem_thu -v
+      - run: npm ci && npm test
+        working-directory: frontend
+  frappe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: test_root
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.cache/uv
+            ~/.cache/yarn
+          key: bench-v16-lms-v261-${{ runner.os }}-${{ hashFiles('pyproject.toml') }}
+          restore-keys: bench-v16-lms-v261-${{ runner.os }}-
+      - name: Chuẩn bị bench
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y redis-tools mariadb-client libmariadb-dev pkg-config libcairo2-dev libpango1.0-dev libjpeg-dev libffi-dev
+          npm install --global yarn
+          pip install frappe-bench uv
+          bench init --frappe-branch version-16 --python "$(which python)" --skip-redis-config-generation --skip-assets "$RUNNER_TEMP/sonneto-bench"
+      - name: Cài LMS và Sonneto từ checkout
+        working-directory: ${{ runner.temp }}/sonneto-bench
+        run: |
+          bench set-config -g redis_cache redis://127.0.0.1:6379/0
+          bench set-config -g redis_queue redis://127.0.0.1:6379/1
+          bench set-config -g redis_socketio redis://127.0.0.1:6379/2
+          bench get-app --branch version-16 https://github.com/frappe/payments.git --skip-assets
+          bench get-app --branch v2.61.0 https://github.com/frappe/lms.git --skip-assets
+          bench get-app sonneto "$GITHUB_WORKSPACE" --skip-assets
+          bench new-site sonneto.test --db-root-username root --db-root-password test_root --admin-password test_admin --mariadb-user-host-login-scope='%' --no-mariadb-socket
+          bench --site sonneto.test install-app payments
+          bench --site sonneto.test install-app lms
+          bench --site sonneto.test install-app sonneto
+          bench --site sonneto.test set-config allow_tests true
+          bench --site sonneto.test set-config host_name http://sonneto.test
+          bench --site sonneto.test migrate
+          bench build --app frappe
+      - name: Kiểm tích hợp Frappe
+        working-directory: ${{ runner.temp }}/sonneto-bench
+        run: bench --site sonneto.test run-tests --app sonneto
+      - name: Lưu log khi lỗi
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frappe-logs
+          path: ${{ runner.temp }}/sonneto-bench/logs
