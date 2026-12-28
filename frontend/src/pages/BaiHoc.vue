@@ -1,199 +1,77 @@
 <template>
-  <div class="man">
-    <header class="thanh">
-      <RouterLink to="/khoa-cua-toi" class="thanh__ve" aria-label="Về Khoá của tôi">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-      </RouterLink>
-      <span class="thanh__khoa">{{ bai?.tenKhoa }}</span>
-      <NhanHan v-if="bai" :so-ngay="soNgay" :het-han="bai.hetHan" />
-    </header>
-
-    <p v-if="loi" class="wrap loi">{{ loi }}</p>
-
-    <div v-else-if="bai" class="khung">
-      <div class="chinh">
-        <div class="video">
-          <img :src="bai.anhVideo" alt="Khung video: đổ mousse vào khuôn">
-          <button type="button" class="video__phat" aria-label="Phát video">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-          </button>
-          <div class="video__duoi">
-            <div class="thanh-tg" aria-hidden="true">
-              <div class="thanh-tg__da" :style="{ width: phanTram + '%' }"></div>
-              <span v-for="b in bai.cacBuoc" :key="b.phut" class="thanh-tg__moc" :style="{ left: (b.giay / tongGiay * 100) + '%' }"></span>
-            </div>
-            <div class="video__tg num"><span>{{ buocDang.phut }} / {{ bai.thoiLuong }}</span><span class="video__dang">{{ buocDang.viec }}</span></div>
-          </div>
-        </div>
-
-        <div class="wrap tieu-de">
-          <p class="muted nho">Bài {{ bai.thuTu }} trên {{ bai.tongBai }}</p>
-          <h1 class="title">{{ bai.ten }}</h1>
-        </div>
-
-        <div class="wrap">
-          <div class="tab" role="tablist" aria-label="Nội dung bài học">
-            <button v-for="t in tabs" :key="t.ma" type="button" role="tab" :id="'tab-' + t.ma" :aria-selected="tab === t.ma" :aria-controls="'pn-' + t.ma" @click="tab = t.ma">{{ t.ten }}</button>
-          </div>
-
-          <section v-show="tab === 'cong-thuc'" id="pn-cong-thuc" role="tabpanel" aria-labelledby="tab-cong-thuc" class="pn">
-            <div class="ct-dau">
-              <h2 class="title-s">{{ bai.congThuc.ten }}</h2>
-              <div class="nhan-me" role="group" aria-label="Nhân mẻ">
-                <button v-for="h in heSoChon" :key="h.so" type="button" :aria-pressed="heSo === h.so" @click="heSo = h.so">{{ h.chu }}</button>
-              </div>
-            </div>
-            <table class="bang">
-              <caption class="sr">Nguyên liệu {{ bai.congThuc.ten }}, nhân {{ heSo }}</caption>
-              <tbody>
-                <tr v-for="nl in bai.congThuc.nguyenLieu" :key="nl.ten">
-                  <th scope="row">{{ nl.ten }}</th>
-                  <td class="num">{{ luongSauNhan(nl, heSo) }}</td>
-                </tr>
-              </tbody>
-            </table>
-            <p class="muted nho">{{ bai.congThuc.choBaoNhieu[heSo] }}</p>
-          </section>
-
-          <section v-show="tab === 'cac-buoc'" id="pn-cac-buoc" role="tabpanel" aria-labelledby="tab-cac-buoc" class="pn">
-            <ol class="buoc">
-              <li v-for="b in bai.cacBuoc" :key="b.phut">
-                <button type="button" :aria-current="b.giay === buocDang.giay ? 'step' : null" @click="dangO = b.giay">
-                  <span class="buoc__tg num">{{ b.phut }}</span><span>{{ b.viec }}</span>
-                </button>
-              </li>
-            </ol>
-          </section>
-
-          <section v-show="tab === 'hoi'" id="pn-hoi" role="tabpanel" aria-labelledby="tab-hoi" class="pn">
-            <p class="muted">Gửi ảnh mặt cắt bánh của bạn kèm câu hỏi. Giảng viên trả lời trong 24 giờ.</p>
-            <label class="o-hoi" for="cau-hoi">Câu hỏi của bạn<textarea id="cau-hoi" rows="4"></textarea></label>
-            <NutBam kieu="phu">Đính kèm ảnh</NutBam>
-          </section>
-        </div>
-      </div>
-
-      <aside class="ben" aria-label="Danh sách bài">
-        <div v-for="p in bai.danhSach" :key="p.phan" class="ben__phan">
-          <h2 class="ben__ten">{{ p.phan }}</h2>
-          <ul>
-            <li v-for="x in p.bai" :key="x.ma" :class="{ xong: x.xong, dang: x.ma === bai.ma }">
-              <span class="cham" aria-hidden="true"></span>
-              <span class="ben__bai">{{ x.ten }}<span class="sr">{{ x.xong ? ', đã học' : x.ma === bai.ma ? ', đang học' : '' }}</span></span>
-              <span class="num muted">{{ x.thoiLuong }}</span>
-            </li>
-          </ul>
-        </div>
-        <div class="day-nut">
-          <NutBam kieu="phu" href="#" @click.prevent>Tải công thức</NutBam>
-          <NutBam href="#" @click.prevent>Bài tiếp theo</NutBam>
-        </div>
-      </aside>
-    </div>
-
-  </div>
+  <main class="desk"><TrangThai :loading="loading" :error="error" :title="hetHan ? 'Lớp đã hết hạn' : 'Chưa mở được trang'" :retry="!hetHan" @retry="reload"><RouterLink class="action" :to="duongLop(khoa)">{{ hetHan ? 'Gia hạn lớp' : 'Xem hồ sơ lớp và gia hạn' }}</RouterLink></TrangThai>
+    <article v-if="bai && !loading && !error" class="dossier"><div class="ear">Bàn học</div><div class="spread">
+      <section class="sheet cover"><KepGiay /><div class="label">{{ bai.tenKhoa }} / Bài {{ bai.thuTu }} trên {{ bai.tongBai }}</div><h1>{{ bai.ten }}</h1>
+        <figure class="video-paper"><video v-if="videoUrl && bai.video.loai === 'tep'" :src="videoUrl" :title="`Video: ${bai.ten}`" controls playsinline preload="metadata" controlslist="nodownload"></video><iframe v-else-if="videoUrl" :src="videoUrl" :title="`Video: ${bai.ten}`" width="960" height="540" allow="fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><template v-else><img :src="urlAnToan(bai.anhVideo) || anhLop" :alt="bai.ten" width="1000" height="550"><figcaption>Video bài này đang được chuẩn bị</figcaption></template></figure>
+        <NhanHan :so-ngay="soNgay" :het-han="bai.hetHan" />
+        <div v-if="bai.noiDung" class="rich lesson-reading" v-html="bai.noiDung"></div>
+        <details class="lesson-list" open><summary>Danh sách bài học</summary><div v-for="p in bai.danhSach" :key="p.phan"><h3>{{ p.phan }}</h3><ul><li v-for="x in p.bai" :key="x.ma"><RouterLink :to="duongHoc(khoa, x.ma)" :aria-current="x.ma === maBai ? 'page' : undefined"><span aria-hidden="true">{{ x.xong || (x.ma === maBai && bai.xong) ? '✓' : '○' }}</span> {{ x.ten }}<span v-if="x.xong || (x.ma === maBai && bai.xong)" class="sr-only">, đã học</span><small>{{ x.thoiLuong }}</small></RouterLink></li></ul></div><p v-if="!bai.danhSach?.length">Danh sách bài đang được chuẩn bị.</p></details>
+        <button class="action" :disabled="marking || bai.xong" @click="mark">{{ bai.xong ? 'Đã học xong bài này' : marking ? 'Đang ghi nhận…' : 'Đánh dấu đã học xong' }}</button><p v-if="markError" role="alert">{{ markError }}</p>
+        <nav class="lesson-nav" aria-label="Chuyển bài"><RouterLink v-if="bai.baiTruoc" :to="duongHoc(khoa, bai.baiTruoc)">← Bài trước</RouterLink><RouterLink v-if="bai.baiSau" :to="duongHoc(khoa, bai.baiSau)">Bài sau →</RouterLink></nav>
+      </section>
+      <section class="sheet notes" id="resources"><KepGiay binder />
+        <div class="resource-tabs" role="tablist" aria-label="Tài liệu bài học"><button v-for="(t, i) in tabs" :key="t.id" :id="`tab-${t.id}`" role="tab" :aria-controls="`panel-${t.id}`" :aria-selected="tab === t.id" :tabindex="tab === t.id ? 0 : -1" @click="tab = t.id" @keydown="tabKey($event, i)">{{ t.ten }}</button></div>
+        <section v-show="tab === 'nguyen-lieu'" id="panel-nguyen-lieu" role="tabpanel" aria-labelledby="tab-nguyen-lieu" tabindex="0"><div class="label">Phiếu chuẩn bị</div><h2>Trước khi bắt đầu.</h2>
+          <template v-if="bai.congThuc?.nguyenLieu?.length"><p>{{ bai.congThuc.ten }}</p><div class="portions"><button :disabled="me === 1" aria-label="Giảm số mẻ" @click="me--">−</button><output aria-live="polite">{{ me }} mẻ</output><button :disabled="me === 6" aria-label="Tăng số mẻ" @click="me++">+</button></div><ul class="ingredients"><li v-for="(n, i) in bai.congThuc.nguyenLieu" :key="i"><label><input v-model="checked" type="checkbox" :value="i"><span>{{ n.ten }}</span><b>{{ luongSauNhan(n, me) }}</b></label></li></ul><p class="small">{{ bai.congThuc.choBaoNhieu?.[me] }}</p><button class="action" @click="download">Tải phiếu công thức TXT</button></template><div v-else><p>Phiếu nguyên liệu bài này đang được chuẩn bị.</p><button class="plain" @click="reload">Thử tải lại</button></div>
+        </section>
+        <section v-show="tab === 'cac-buoc'" id="panel-cac-buoc" role="tabpanel" aria-labelledby="tab-cac-buoc" tabindex="0"><div class="label">Trình tự thực hành</div><h2>Đi từng bước.</h2><ol v-if="bai.cacBuoc?.length" class="lesson-steps"><li v-for="(b, i) in bai.cacBuoc" :key="i"><span v-if="b.phut" class="step-time">{{ b.phut }} · </span>{{ b.viec }}</li></ol><div v-else><p>Các bước của bài này đang được chuẩn bị.</p><button class="plain" @click="reload">Thử tải lại</button></div></section>
+        <section v-show="tab === 'ghi-chu'" id="panel-ghi-chu" role="tabpanel" aria-labelledby="tab-ghi-chu" tabindex="0"><div class="label">Ghi chú của tôi</div><h2>Giữ lại cho mẻ sau.</h2><label class="note-label" for="note">Điều muốn nhớ ở bài này</label><textarea id="note" :value="note.text" maxlength="20000" @input="edit($event.target.value)" aria-describedby="note-status"></textarea><p id="note-status" role="status">{{ noteStatus }}</p><a v-if="/đăng nhập/i.test(note.error)" class="action" :href="dangNhap(route.fullPath, preview)">Đăng nhập để tiếp tục</a><p v-if="note.localError" role="alert">{{ note.localError }}</p><button v-if="note.status === 'loi' || note.status === 'cho'" class="action" @click="noteSession?.flush()">{{ note.status === 'loi' ? 'Thử lưu lại' : 'Lưu ngay' }}</button></section>
+        <section v-show="tab === 'hoi'" id="panel-hoi" role="tabpanel" aria-labelledby="tab-hoi" tabindex="0"><div class="label">Hỏi giảng viên</div><h2>Hỏi từ mẻ bánh.</h2><form @submit.prevent="ask"><label class="note-label" for="question">Câu hỏi của anh chị</label><textarea id="question" v-model="question" required maxlength="20000"></textarea><button class="action" :disabled="asking">{{ asking ? 'Đang gửi…' : questionError ? 'Thử gửi lại' : 'Gửi câu hỏi' }}</button><p role="status">{{ questionStatus }}</p></form></section>
+      </section>
+    </div></article>
+  </main>
 </template>
-
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
-import NutBam from '@/components/NutBam.vue'
+import { layBaiHoc, danhDauXong, guiCauHoi } from '@/api.js'
+import { ghiChu } from '@/ghi-chu-trinh-duyet.js'
+import { useTai } from '@/use-tai.js'
+import { luongSauNhan, soNgayConLai, duongHoc, duongLop, congThucTxt, urlAnToan, dangNhap } from '@/logic.js'
+import KepGiay from '@/components/KepGiay.vue'
 import NhanHan from '@/components/NhanHan.vue'
-import { layBaiHoc } from '@/api.js'
-import { luongSauNhan, soNgayConLai } from '@/logic.js'
-
-const route = useRoute()
-const bai = ref(null)
-const loi = ref('')
-const tab = ref('cong-thuc')
-const heSo = ref(1)
-const dangO = ref(504)
-const soNgay = computed(() => (bai.value ? soNgayConLai(bai.value.hetHan, bai.value.homNay) : null))
-
-const tabs = [
-  { ma: 'cong-thuc', ten: 'Công thức' },
-  { ma: 'cac-buoc', ten: 'Các bước' },
-  { ma: 'hoi', ten: 'Hỏi giảng viên' },
-]
-const heSoChon = [{ so: 0.5, chu: '½' }, { so: 1, chu: '1×' }, { so: 2, chu: '2×' }]
-
-const tongGiay = computed(() => {
-  const [m, s] = (bai.value?.thoiLuong || '0:0').split(':').map(Number)
-  return m * 60 + s
+import TrangThai from '@/components/TrangThai.vue'
+import anhLop from '@/assets/fraisier-class.jpg'
+const preview = import.meta.env.MODE === 'preview'
+const route = useRoute(), khoa = route.params.khoa, maBai = route.params.bai
+const { data: bai, error, loading, reload } = useTai(() => layBaiHoc(khoa, maBai), x => x.ten)
+const hetHan = computed(() => /hết hạn/i.test(error.value?.message || ''))
+const videoUrl = computed(() => urlAnToan(bai.value?.video?.url))
+const soNgay = computed(() => bai.value ? soNgayConLai(bai.value.hetHan, bai.value.homNay) : null)
+const tab = ref('nguyen-lieu'), me = ref(1), checked = ref([])
+const tabs = [{ id: 'nguyen-lieu', ten: 'Nguyên liệu' }, { id: 'cac-buoc', ten: 'Các bước' }, { id: 'ghi-chu', ten: 'Ghi chú' }, { id: 'hoi', ten: 'Hỏi giảng viên' }]
+function tabKey(e, i) {
+  const indices = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 }
+  if (!(e.key in indices)) return
+  e.preventDefault(); tab.value = tabs[indices[e.key]].id; document.getElementById(`tab-${tab.value}`).focus()
+}
+let noteSession, unsubscribe
+const note = ref({ text: '', status: 'goc', error: '', localError: '' })
+const noteStatus = computed(() => ({ goc: 'Ghi chú tự lưu khi anh chị ngừng gõ.', cho: 'Chưa lưu lên máy chủ. Đang chờ lưu…', dang: 'Đang lưu lên máy chủ…', xong: 'Đã lưu', loi: `Chưa lưu lên máy chủ. ${note.value.error} Bản nháp vẫn được giữ lại.` })[note.value.status])
+watch(bai, value => {
+  if (!value || noteSession) return
+  noteSession = ghiChu.open(khoa, maBai, value.ghiChu?.noiDung || '')
+  unsubscribe = noteSession.subscribe(s => { note.value = s })
+  if (noteSession.pending()) noteSession.flush()
 })
-const buocDang = computed(() => {
-  const ds = bai.value?.cacBuoc || []
-  return [...ds].reverse().find((b) => b.giay <= dangO.value) || ds[0] || {}
-})
-const phanTram = computed(() => (tongGiay.value ? (dangO.value / tongGiay.value) * 100 : 0))
-
-onMounted(async () => {
-  try { bai.value = await layBaiHoc(route.params.khoa, route.params.bai) }
-  catch (e) { loi.value = e.message }
-})
+function edit(text) { noteSession?.edit(text) }
+onBeforeUnmount(() => { unsubscribe?.(); noteSession?.flush() })
+function download() {
+  const url = URL.createObjectURL(new Blob([congThucTxt(bai.value.congThuc, me.value)], { type: 'text/plain;charset=utf-8' }))
+  const a = document.createElement('a'); a.href = url; a.download = `Sonneto-${khoa}-${maBai}-${me.value}-me.txt`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+const marking = ref(false), markError = ref(''), question = ref(''), asking = ref(false), questionStatus = ref(''), questionError = ref(false)
+async function mark() {
+  marking.value = true; markError.value = ''
+  try { const r = await danhDauXong(khoa, maBai); bai.value.xong = r.xong; bai.value.danhSach?.forEach(p => p.bai.forEach(x => { if (x.ma === maBai) x.xong = true })) }
+  catch (e) { markError.value = e.message }
+  finally { marking.value = false }
+}
+async function ask() {
+  if (!question.value.trim()) return
+  asking.value = true; questionStatus.value = ''; questionError.value = false
+  try { await guiCauHoi(khoa, maBai, question.value); questionStatus.value = 'Đã gửi câu hỏi đến giảng viên.'; question.value = '' }
+  catch (e) { questionStatus.value = e.message; questionError.value = true }
+  finally { asking.value = false }
+}
 </script>
-
-<style scoped>
-.man { min-height: 100vh; padding-bottom: 110px; }
-.thanh { display: flex; align-items: center; gap: var(--space-2); height: 60px; padding: env(safe-area-inset-top, 0px) max(var(--space-4), env(safe-area-inset-right, 0px)) 0 max(4px, env(safe-area-inset-left, 0px)); }
-.thanh__ve { width: var(--touch-min); height: var(--touch-min); display: inline-flex; align-items: center; justify-content: center; }
-.thanh :deep(.nhan) { align-self: center; }
-.thanh__khoa { flex: 1; min-width: 0; font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.khung { display: flex; flex-wrap: wrap; align-items: flex-start; }
-.chinh { flex: 999 1 560px; min-width: 0; }
-.ben { flex: 1 1 300px; min-width: 0; border-left: 1px solid var(--line); padding: 8px 0 32px; }
-
-.video { position: relative; aspect-ratio: 16 / 9; max-height: 70vh; background: #000; overflow: hidden; }
-.video img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; opacity: .85; }
-.video__phat { position: absolute; left: 50%; top: 46%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; border: 1px solid rgba(242,236,228,.8); background: rgba(26,20,17,.45); color: var(--cream); display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.video__duoi { position: absolute; inset: auto 0 0; padding: 26px 14px 10px; background: linear-gradient(180deg, transparent, rgba(0,0,0,.75)); display: flex; flex-direction: column; gap: 8px; }
-.thanh-tg { position: relative; height: 3px; background: rgba(242,236,228,.3); border-radius: 2px; }
-.thanh-tg__da { position: absolute; inset: 0 auto 0 0; background: var(--raspberry); border-radius: 2px; transition: width .3s; }
-.thanh-tg__moc { position: absolute; top: -3px; width: 2px; height: 9px; background: var(--cream); }
-.video__tg { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
-.video__dang { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.tieu-de { padding-top: 16px; }
-.tieu-de h1 { margin-top: 2px; }
-.nho { font-size: 13px; }
-
-.tab { display: flex; gap: 22px; margin-top: 10px; border-bottom: 1px solid var(--line); overflow-x: auto; }
-.tab button { min-height: 48px; padding: 0; border: 0; background: transparent; font-size: 15px; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
-.tab button[aria-selected="true"] { color: var(--cream); border-bottom-color: var(--raspberry); }
-
-.pn { padding-top: 14px; display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
-.ct-dau { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.nhan-me { display: flex; gap: 6px; }
-.nhan-me button { width: var(--touch-min); height: var(--touch-min); border-radius: var(--radius-pill); border: 1px solid var(--line-strong); background: transparent; font-size: 15px; cursor: pointer; }
-.nhan-me button[aria-pressed="true"] { background: var(--cream); color: var(--chocolate-900); border-color: var(--cream); }
-.bang { width: 100%; border-collapse: collapse; font-size: 15px; }
-.bang th, .bang td { padding: 9px 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 300; }
-.bang td { text-align: right; font-weight: 400; }
-
-.buoc { list-style: none; margin: 0; padding: 0; }
-.buoc button { display: flex; gap: 12px; width: 100%; min-height: var(--touch-min); align-items: center; padding: 8px 0; border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; font-size: 15px; cursor: pointer; color: #D8CFC5; }
-.buoc button[aria-current="step"] { background: var(--chocolate-700); color: var(--cream); padding-inline: 12px; }
-.buoc__tg { flex: 0 0 48px; color: var(--raspberry); }
-
-.o-hoi { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
-.o-hoi textarea { background: var(--chocolate-800); border: 1px solid var(--line); border-radius: var(--radius-field); font-size: 15px; padding: 10px; }
-
-.ben__phan { padding: 12px 22px 4px; }
-.ben__ten { font-size: 13px; font-weight: 400; color: var(--muted); margin-bottom: 4px; }
-.ben ul { list-style: none; margin: 0 -22px; padding: 0; }
-.ben li { display: grid; grid-template-columns: 18px 1fr auto; gap: 12px; align-items: center; min-height: var(--touch-min); padding: 0 22px; font-size: 14px; color: var(--muted); }
-.ben li.xong, .ben li.dang { color: var(--cream); }
-.ben li.dang { background: var(--chocolate-700); }
-.cham { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--line-strong); }
-.xong .cham { background: var(--raspberry); border-color: var(--raspberry); }
-.dang .cham { border-color: var(--raspberry); box-shadow: inset 0 0 0 3px var(--chocolate-700), inset 0 0 0 7px var(--raspberry); }
-
-.day-nut { position: fixed; inset: auto 0 0; z-index: 3; display: flex; gap: 10px; padding: 12px max(var(--space-4), env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(var(--space-4), env(safe-area-inset-left, 0px)); background: linear-gradient(180deg, rgba(26,20,17,0), var(--chocolate-900) 30%); }
-.day-nut :deep(.nut) { flex: 1; min-height: 50px; }
-@media (min-width: 900px) { .day-nut { position: static; background: none; padding: 20px 22px 0; flex-direction: column; } .video { max-height: 58vh; aspect-ratio: auto; height: 58vh; } }
-@media (max-width: 900px) { .ben { border-left: 0; border-top: 1px solid var(--line); } }
-
-.loi { color: var(--warn-fg); padding-block: 24px; }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-</style>

@@ -3,14 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sonneto</title>
-<meta name="description" content="Lớp học làm bánh online và tại bếp, và nhận làm bánh riêng cho quán cà phê, nhà hàng, chuỗi ở TP. Hồ Chí Minh.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Be+Vietnam+Pro:wght@300;400;500&family=JetBrains+Mono:wght@400;700&display=swap">
+<meta name="theme-color" content="#f4efe2">
+<title>{{ tieu_de | e }}</title>
+<meta name="description" content="{{ mo_ta | e }}">
+<link rel="canonical" href="{{ canonical | e }}">
+<meta name="robots" content="{{ robots | e }}">
+<meta property="og:title" content="{{ tieu_de | e }}">
+<meta property="og:description" content="{{ mo_ta | e }}">
+<meta property="og:url" content="{{ canonical | e }}">
+<meta property="og:image" content="{{ og_anh | e }}">
+<script type="application/ld+json">{% if json_ld is string %}{{ json_ld | replace('<', '\\u003c') | replace('>', '\\u003e') | replace('&', '\\u0026') | safe }}{% else %}{{ json_ld | tojson }}{% endif %}</script>
+<script>window.csrf_token = {{ csrf_token | tojson }};</script>
 </head>
 <body>
-<div id="app"></div>
+<div id="app">{{ noi_dung_tinh | safe }}</div>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

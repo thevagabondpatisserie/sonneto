@@ -1,0 +1,64 @@
+{
+  "doctype": "DocType",
+  "name": "Sonneto Ghi Chu",
+  "module": "Sonneto",
+  "engine": "InnoDB",
+  "autoname": "hash",
+  "field_order": [
+    "hoc_vien",
+    "khoa",
+    "bai",
+    "noi_dung"
+  ],
+  "fields": [
+    {
+      "fieldname": "hoc_vien",
+      "label": "Học viên",
+      "fieldtype": "Link",
+      "options": "User",
+      "reqd": 1
+    },
+    {
+      "fieldname": "khoa",
+      "label": "Khoá",
+      "fieldtype": "Link",
+      "options": "LMS Course",
+      "reqd": 1
+    },
+    {
+      "fieldname": "bai",
+      "label": "Bài",
+      "fieldtype": "Link",
+      "options": "Course Lesson",
+      "reqd": 1
+    },
+    {
+      "fieldname": "noi_dung",
+      "label": "Nội dung",
+      "fieldtype": "Long Text"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 1,
+      "report": 1,
+      "export": 1
+    },
+    {
+      "role": "Moderator",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 1,
+      "report": 1,
+      "export": 1
+    }
+  ],
+  "track_changes": 1,
+  "sort_field": "modified",
+  "sort_order": "DESC"
+}

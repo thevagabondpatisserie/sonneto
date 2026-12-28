@@ -1,0 +1,86 @@
+{
+  "doctype": "DocType",
+  "name": "Sonneto Cai Dat",
+  "module": "Sonneto",
+  "engine": "InnoDB",
+  "field_order": [
+    "ten_ngan_hang",
+    "bin_ngan_hang",
+    "so_tai_khoan",
+    "chu_tai_khoan",
+    "tien_to",
+    "zalo",
+    "ten_mien",
+    "lap_chi_muc"
+  ],
+  "fields": [
+    {
+      "fieldname": "ten_ngan_hang",
+      "label": "Tên ngân hàng",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "bin_ngan_hang",
+      "label": "Mã BIN ngân hàng",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "so_tai_khoan",
+      "label": "Số tài khoản",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "chu_tai_khoan",
+      "label": "Chủ tài khoản",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "tien_to",
+      "label": "Tiền tố nội dung chuyển khoản",
+      "fieldtype": "Data",
+      "default": "SNT",
+      "reqd": 1
+    },
+    {
+      "fieldname": "zalo",
+      "label": "Số Zalo hỗ trợ",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "ten_mien",
+      "label": "Tên miền chính",
+      "fieldtype": "Data",
+      "description": "Đường https đầy đủ, không có đường dẫn con."
+    },
+    {
+      "fieldname": "lap_chi_muc",
+      "label": "Cho Google lập chỉ mục",
+      "fieldtype": "Check",
+      "default": "0"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 1,
+      "report": 1,
+      "export": 1
+    },
+    {
+      "role": "Moderator",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 1,
+      "report": 1,
+      "export": 1
+    }
+  ],
+  "track_changes": 1,
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "issingle": 1
+}
