@@ -10,7 +10,7 @@ from sonneto import han_hoc
 from sonneto.noi_dung import MA_MAU, hoc_phi, phieu_thu, video_nhung
 from sonneto.quyen import can_hoc, dang_nhap, ghi_danh
 from sonneto.don_hang import (  # Các hàm giữ whitelist khi xuất qua sonneto.api.
-    tao_don, don_hang, huy_don, xac_nhan_don, du_tai_khoan,
+    tao_don, don_hang, huy_don, xac_nhan_don, du_tai_khoan, thu_lai_khi_tranh_chap,
 )
 
 
@@ -224,6 +224,7 @@ def _van_ban(value, max_len=20000, bat_buoc=False):
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
+@thu_lai_khi_tranh_chap
 def luu_ghi_chu(khoa, bai, noi_dung):
     _khoa_hoc_vien(khoa, bai)
     noi_dung = _van_ban(noi_dung)
@@ -235,6 +236,7 @@ def luu_ghi_chu(khoa, bai, noi_dung):
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
+@thu_lai_khi_tranh_chap
 def danh_dau_xong(khoa, bai):
     _khoa_hoc_vien(khoa, bai)
     name = frappe.db.get_value("LMS Course Progress", {"member": frappe.session.user, "lesson": bai}, "name", for_update=True)

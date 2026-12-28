@@ -48,3 +48,9 @@ cho Codex chạy. Kiểm trực tiếp 06/11 cho thấy repo đã có trong danh
 `sonneto.trang.TrangSonneto` giữ giá trị đã tính theo URL sau bước này. Có ca
 kiểm tích hợp; chưa chạy trên bench trong hộp cát. Khi tích hợp phải kiểm thẻ
 canonical của từng trang thật, không chỉ kiểm kết quả hàm context.
+
+## MariaDB 11 báo lỗi 1020 khi hai yêu cầu ghi cùng dòng
+
+- Hiện tượng: chạy đồng thời hai lần xác nhận đơn hoặc lưu ghi chú, một yêu cầu lỗi "Record has changed since last read". Dữ liệu không sai nhưng người dùng thấy lỗi.
+- Nguyên nhân: `innodb_snapshot_isolation` bật mặc định, khoá dòng `for_update` không đủ khi giao dịch đã đọc trước đó.
+- Cách làm: hàm ghi dùng `thu_lai_khi_tranh_chap` trong `sonneto/don_hang.py`, rollback rồi chạy lại tối đa 3 lần. Chỉ dùng cho hàm không gửi thư hay gọi dịch vụ ngoài.

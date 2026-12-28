@@ -1,5 +1,6 @@
 """Đơn chuyển khoản và quyền học trong một giao dịch của request Frappe."""
 import secrets
+from functools import wraps
 from contextlib import contextmanager
 import frappe
 from frappe.utils import now_datetime, today
@@ -47,7 +48,26 @@ def don_cua_toi(ma, khoa_dong=False):
     return d
 
 
+def thu_lai_khi_tranh_chap(fn):
+    """Hai yêu cầu ghi cùng dòng: MariaDB 11 báo lỗi 1020 cho yêu cầu đến sau.
+
+    Bỏ giao dịch dở, đọc lại dữ liệu mới rồi chạy lại từ đầu. Chỉ dùng cho hàm
+    không có tác dụng phụ ngoài cơ sở dữ liệu.
+    """
+    @wraps(fn)
+    def chay(*args, **kwargs):
+        for lan in range(3):
+            try:
+                return fn(*args, **kwargs)
+            except frappe.QueryDeadlockError:
+                frappe.db.rollback()
+                if lan == 2:
+                    raise
+    return chay
+
+
 @frappe.whitelist(allow_guest=True, methods=["POST"])
+@thu_lai_khi_tranh_chap
 def tao_don(khoa):
     dang_nhap()
     khoa_dong_khoa(khoa)
@@ -93,6 +113,7 @@ def don_hang(ma):
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
+@thu_lai_khi_tranh_chap
 def huy_don(ma):
     d = don_cua_toi(ma, khoa_dong=True)
     if d.trang_thai != CHO:
@@ -104,6 +125,7 @@ def huy_don(ma):
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
+@thu_lai_khi_tranh_chap
 def xac_nhan_don(ma):
     dang_nhap()
     if not quan_ly():

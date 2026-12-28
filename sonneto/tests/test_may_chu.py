@@ -301,7 +301,8 @@ class TestMayChu(unittest.TestCase):
     def test_khong_tu_ghi_danh_mien_phi(self):
         frappe.set_user(self.users['c'])
         for values in ({}, {'enrollment_from_batch': 'gia-mao'}, {'sonneto_het_han': '2099-01-01'}):
-            with self.assertRaises(frappe.PermissionError):
+            # Mã nhóm bịa bị Frappe chặn trước bằng lỗi liên kết, cũng là không ghi danh được.
+            with self.assertRaises((frappe.PermissionError, frappe.LinkValidationError)):
                 frappe.get_doc({'doctype': 'LMS Enrollment', 'member': self.users['c'], 'course': self.course, **values}).insert(ignore_permissions=True)
 
     def test_khoa_chua_co_hoc_phi_khong_thanh_mien_phi(self):
