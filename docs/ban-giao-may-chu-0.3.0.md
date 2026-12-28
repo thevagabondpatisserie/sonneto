@@ -1,5 +1,7 @@
 # Bàn giao phần máy chủ Sonneto 0.3.0
 
+> Cập nhật khi mở PR: phần dưới là bản bàn giao lúc viết xong mã, trước khi ghép. Từ đó đã ghép giao diện B10 vào cùng nhánh và chạy bộ kiểm Frappe trên GitHub Actions (Frappe 16, LMS 2.61.0); kết quả mới nhất xem ở phần kiểm của PR. Ba thay đổi sau rà: mã chuyển khoản còn 11 ký tự mặc định, khoá chưa điền học phí không tự ghi danh được, hàm ghi tự chạy lại khi hai yêu cầu tranh cùng dòng. Mục 3 đến 7 của phần "Việc chưa được chứng minh" vẫn còn nguyên.
+
 Ngày 28/12/2026. Làm trên nhánh có sẵn `codex/web-b10-hoan-chinh`, SHA nền `6b11e90910a12185f535c257d95a69ff3fffaa8e`. Chưa commit, chưa push, không gọi `gh`, chưa merge hay deploy. Claude rà phần thay đổi trong working tree rồi mới commit.
 
 ## Phạm vi
