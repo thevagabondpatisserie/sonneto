@@ -1,7 +1,7 @@
 <template>
   <main class="desk"><TrangThai :loading="loading" :error="error" @retry="reload" />
     <article v-if="don && !loading && !error" class="dossier payment"><div class="ear">Phiếu thanh toán</div><div class="spread">
-      <section class="sheet cover"><KepGiay /><div class="label">{{ don.loai }} / {{ don.maDon }}</div><h1>{{ don.tenKhoa }}</h1><p>Số tiền cần chuyển</p><strong class="payment-amount">{{ tienViet(don.soTien) }}</strong><p class="nhan" role="status">{{ don.trangThai }}</p>
+      <section class="sheet cover"><KepGiay /><div class="label">{{ don.loai }} / {{ don.maDon }}</div><h1>{{ don.tenKhoa }}</h1><p>Số tiền cần chuyển</p><strong ref="amount" class="payment-amount">{{ tienViet(don.soTien) }}</strong><p class="nhan" role="status">{{ don.trangThai }}</p>
         <template v-if="cho"><div v-if="don.qr" class="qr" role="img" aria-label="Mã QR chuyển khoản của đơn" v-html="don.qr"></div><p v-else>Chưa có mã QR. Anh chị chuyển khoản theo thông tin trên phiếu.</p><p>Sonneto mở lớp sau khi nhận được tiền. Anh chị giữ lại chứng từ chuyển khoản để đối chiếu khi cần.</p></template>
         <RouterLink v-else-if="don.trangThai === 'Đã thanh toán'" class="action" to="/khoa-cua-toi">Mở tủ của tôi để vào học</RouterLink><RouterLink v-else class="action" :to="duongLop(don.khoa)">Về hồ sơ lớp</RouterLink>
       </section>
@@ -17,7 +17,7 @@
 </template>
 <script setup>
 const preview = import.meta.env.MODE === 'preview'
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { layDon, huyDon } from '@/api.js'
 import { tienViet, duongLop, dangNhap } from '@/logic.js'
@@ -29,6 +29,17 @@ const { data: don, loading, error, reload } = useTai(() => layDon(ma), 'Thanh to
 const cho = computed(() => don.value?.trangThai === 'Chờ thanh toán')
 const checking = ref(false), cancelling = ref(false), confirmCancel = ref(false), message = ref(''), pollError = ref(null)
 let timer, alive = true
+// Số tiền luôn nằm một dòng, kể cả khi điện thoại đang phóng to cỡ chữ.
+const amount = ref(null)
+function fitAmount() {
+  const el = amount.value
+  if (!el) return
+  el.style.fontSize = ''
+  for (let i = 0; i < 4 && el.scrollWidth > el.clientWidth; i++) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * el.clientWidth / el.scrollWidth * .98}px`
+}
+const amountSize = new ResizeObserver(fitAmount)
+watch(amount, el => { amountSize.disconnect(); if (el) { amountSize.observe(el.parentElement); fitAmount(); document.fonts?.ready.then(fitAmount) } }, { flush: 'post' })
+watch(() => don.value?.soTien, fitAmount, { flush: 'post' })
 async function check() {
   if (checking.value || cancelling.value || !alive) return
   checking.value = true; pollError.value = null
@@ -49,5 +60,5 @@ async function copy(value) {
   catch { message.value = 'Trình duyệt chưa cho phép chép. Anh chị chọn và sao chép dòng thông tin trên phiếu.' }
 }
 onMounted(() => { schedule(); document.addEventListener('visibilitychange', schedule) })
-onBeforeUnmount(() => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', schedule) })
+onBeforeUnmount(() => { alive = false; amountSize.disconnect(); clearInterval(timer); document.removeEventListener('visibilitychange', schedule) })
 </script>

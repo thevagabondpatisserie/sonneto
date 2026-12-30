@@ -39,9 +39,10 @@ def tao_chuoi(bin_ngan_hang, tai_khoan, so_tien, noi_dung):
 
 
 def ve_svg(payload):
+    # omithw ghi viewBox thay cho cỡ cố định, để mã co giãn theo trang mà không bị cắt viền.
     # PyQRCode đã là dependency của cả Frappe 15 và 16.
     import io
     import pyqrcode
     out = io.BytesIO()
-    pyqrcode.create(payload, error="M", encoding="utf-8").svg(out, scale=5, xmldecl=False, svgns=True)
+    pyqrcode.create(payload, error="M", encoding="utf-8").svg(out, scale=5, xmldecl=False, svgns=True, omithw=True)
     return out.getvalue().decode("utf-8")

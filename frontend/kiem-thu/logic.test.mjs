@@ -56,7 +56,7 @@ test('chuyển động không lặp và chỉ chọn bốn kiểu', () => {
 test('đường dẫn và URL an toàn', () => {
   assert.equal(urlAnToan('javascript:alert(1)'), ''); assert.equal(urlAnToan('data:text/html,x'), '')
   assert.equal(urlAnToan('/files/anh.jpg'), '/files/anh.jpg'); assert.equal(dangNhap('/lop/a?b=1'), '/login?redirect-to=%2Flop%2Fa%3Fb%3D1')
-  assert.equal(duongHoc('a/b','c d'), '/hoc/a%2Fb/c%20d'); assert.equal(tienViet(490000), '490.000 đ')
+  assert.equal(duongHoc('a/b','c d'), '/hoc/a%2Fb/c%20d'); assert.equal(tienViet(490000), '490.000\u00a0đ')
 })
 test('ghi chú: đổi bài giữa chừng không đổi khoá đích hay mất chữ', async () => {
   const pending = deferred(), calls = [], mem = storage()
