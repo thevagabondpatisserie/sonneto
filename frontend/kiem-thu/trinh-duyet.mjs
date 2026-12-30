@@ -138,8 +138,10 @@ async function checkQR(page, width) {
   })
   assert.ok(metrics.width >= (width===390?220:260)-.1, JSON.stringify(metrics))
   assert.ok(Math.abs(metrics.width-metrics.height)<.1,'QR phải vuông')
-  assert.equal(metrics.background,'rgb(255, 255, 255)');assert.equal(metrics.svgBackground,'rgb(255, 255, 255)')
-  assert.ok(metrics.padding>=16 && metrics.quiet.every(x=>x>=4),'QR cần viền trắng ít nhất bốn module')
+  assert.equal(metrics.background,'rgb(255, 250, 238)','Nền QR phải tiệp màu giấy')
+  const lines = await page.locator('.payment-amount').evaluate(e => { const r = document.createRange(); r.selectNodeContents(e); return { rows: new Set([...r.getClientRects()].map(x => Math.round(x.top))).size, fits: e.scrollWidth <= e.clientWidth } })
+  assert.deepEqual(lines, { rows: 1, fits: true }, 'Số tiền và chữ đ phải cùng một dòng')
+  assert.ok(metrics.quiet.every(x=>x>=4),'QR cần viền trắng trống ít nhất bốn module')
   assert.ok(metrics.transforms.every(([a,b,c,d])=>Math.abs(b)<.0001&&Math.abs(c)<.0001&&a>0&&d>0),'QR và giấy chứa QR phải nằm thẳng')
 }
 for (const width of [390,1440]) {

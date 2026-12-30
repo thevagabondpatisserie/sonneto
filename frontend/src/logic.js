@@ -35,7 +35,7 @@ export function luongSauNhan(nl, heSo) {
   return `${so(nl.soLuong * heSo)} ${nl.donVi}`
 }
 
-export const tienViet = n => `${Number(n || 0).toLocaleString('vi-VN')} đ`
+export const tienViet = n => `${Number(n || 0).toLocaleString('vi-VN')}\u00a0đ`
 export const duongLop = ma => `/lop/${encodeURIComponent(ma)}`
 export const duongHoc = (khoa, bai) => `/hoc/${encodeURIComponent(khoa)}/${encodeURIComponent(bai)}`
 export const dangNhap = (path, preview = false) => `${preview ? '#/_dang-nhap' : '/login'}?redirect-to=${encodeURIComponent(path)}`

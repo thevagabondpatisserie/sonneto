@@ -34,11 +34,12 @@ small,.small,figcaption,.label,.ear,.folder .label { font-size: 13px; }
 .order p { margin-top: 4px; }
 .order .action { max-width: 65%; }
 .payment h1 { font-size: clamp(34px,4vw,58px); }
-.payment-amount { display: block; font: 600 clamp(44px,6vw,88px)/1.15 Sans,sans-serif; letter-spacing: -.06em; margin: 14px 0; overflow-wrap: anywhere; }
+.payment-amount { display: block; font: 600 clamp(44px,6vw,88px)/1.15 Sans,sans-serif; letter-spacing: -.06em; margin: 14px 0; white-space: nowrap; }
 .payment { z-index: 11; } /* QR nằm trên lớp hạt giấy của nền. */
 .payment .cover { transform: none; }
-.qr { width: 292px; max-width: 100%; padding: 16px; margin: 24px auto; background: #fff; transform: none; }
-.qr svg { width: 100%; height: auto; aspect-ratio: 1; display: block; transform: none; background: #fff; }
+/* Nền giấy trơn thay ô trắng; viền trống bốn ô nằm sẵn trong mã nên vẫn quét được. */
+.qr { width: 292px; max-width: 100%; margin: 20px auto; background: #fffaee; isolation: isolate; transform: none; }
+.qr svg { width: 100%; height: auto; aspect-ratio: 1; display: block; transform: none; mix-blend-mode: multiply; }
 .bank dt { font: 13px 'Courier New',monospace; margin-top: 20px; }
 .bank dd { margin: 5px 0 0; overflow-wrap: anywhere; font-size: 20px; }
 .bank .plain { font: 13px Sans,sans-serif; margin-top: 0; }
@@ -110,5 +111,5 @@ small,.small,figcaption,.label,.ear,.folder .label { font-size: 13px; }
 /* Nhãn đầu giấy tránh cả kẹp thường và kẹp đen ở mọi khổ màn hình. */
 .sheet:has(> .clip, > .binder) > .label { padding-right: 48px; }
 @media(max-width:760px) {
-  .qr { width: 252px; }
+  .qr { width: 272px; }
 }
